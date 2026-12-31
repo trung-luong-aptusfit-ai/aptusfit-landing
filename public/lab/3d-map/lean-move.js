@@ -2,7 +2,8 @@
 const M_ = (a, b, u) => a + (b - a) * u;
 globalThis.LEAN_MOVES = {squat: {}, lunge: {}, deadlift: {}, bench: {}, press: {}, row: {}, curl: {}};
 for (const x of ['m', 'f']) { const L = globalThis.LEAN, S = {names: L.names, parent: L.parent, head: L[x].head}, g = n => S.head[S.names.indexOf(n)], leg = g('upperleg01.L')[1] / .9407, frame = g('upperarm01.L')[0] / .2, foot = g('foot.L'), ball = g('toe2-1.L'), mid = foot[2] + (ball[2] - foot[2]) * .42;
-  const P = {hipLow: .40 * leg, back: 0, footZ: 0, lean: .62, lean0: .03, stance: .20 * leg, toe: .33, knee: .39, stand: .018, look: .05, clav: -.10, lift: .06, barY: .045 * frame, barZ: g('neck01')[2] - .105 * frame, mid, grip: .36 * frame, wy: -.066, wz: -.030, fd: [-.08, .97, .12], ac: [-1, -.08, 0], curl: [1.25, 1.35, .8], thumb: .5, ex: .30, ey: -1, ez: -.35};
+  // The bar lies on the shelf of the upper back, pressed 4 mm into it; measured on the posed skin of each body.
+  const P = {hipLow: .40 * leg, back: 0, footZ: 0, lean: .62, lean0: .03, stance: .20 * leg, toe: .33, knee: .39, stand: .018, look: .05, clav: -.10, lift: .06, barY: .045 * frame + .045, barZ: g('neck01')[2] - .105 * frame + (x === 'm' ? .0315 : .028), mid, grip: .36 * frame, wy: -.066, wz: -.030, fd: [-.08, .97, .12], ac: [-1, -.08, 0], curl: [1.25, 1.35, .8], thumb: .5, ex: .30, ey: -1, ez: -.35};
   LEAN_MOVES.squat[x] = makePose(S, P, [[0, 0], [.5, 0], [1.1, .22], [2.4, 1], [2.75, 1], [3.7, .3], [4.3, 0], [4.8, 0]]);
   // Reverse lunge: one foot stays, the other steps back onto its ball, then the back knee goes straight down. Left and right take turns.
   const REP = 4.3, STEP = [[0, 0], [.35, 0], [1.15, 1], [3.05, 1], [3.9, 0], [REP, 0]], DOWN = [[0, 0], [.35, 0], [1.15, .50], [2.0, 1], [2.25, 1], [3.05, .50], [3.9, 0], [REP, 0]], LIFT = [[0, 0], [.35, 0], [.75, 1], [1.15, 0], [3.05, 0], [3.45, 1], [3.9, 0], [REP, 0]];
