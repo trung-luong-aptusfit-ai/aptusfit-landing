@@ -37,9 +37,13 @@ precision highp float;precision highp sampler2DShadow;
 in vec3 N,T,P,S,h,Q0,XA,YA;in vec2 tx;in float M,W;out vec4 O;uniform sampler2D skin,mask;uniform sampler2DShadow sh;uniform highp int pass;uniform vec3 V,L,R,U,ramp[5],body0,rimC;uniform float detail,mir,light,gain,soft,rimK,bodyK,gloss,fibK,refl,face,toon,beard,wear,sexF,solid,tint;uniform vec4 headC,cut,live;uniform vec4 blob[5];
 float bell(float x,float s){x/=s;return exp(-x*x);}
 ${FACE}
-// underwear, painted on: distance inside the cloth in metres
-float band;float wearD(vec3 p){float x=abs(p.x),y=p.y-cut.x,top=(sexF>.5?.098:.085)+p.z*.10-y,b=min(sexF>.5?(y+.092-max(x-.022,0.)*.30)*.96:y+.135,top);band=abs(top-.030);b=min(b,.25-x);
-if(sexF>.5){float c=p.y-cut.y,t=mix(.078,.056,smoothstep(-.045,.045,p.z))+pow(x/.066,3.2)*.105-c,ts=5.1*pow(x/.066,2.2),s=.098+.044*(1.-smoothstep(-.010,.085,c))-x;b=max(b,min(min(c+.122,t/sqrt(1.+ts*ts)),s));}return b;}
+// sports clothes, painted on: distance inside the cloth in metres; band = distance to the nearest seam
+float band;float wearD(vec3 p){float x=abs(p.x),y=p.y-cut.x,f=step(.5,sexF),b;
+if(f<.5){float top=.085+p.z*.10-y;band=abs(top-.030);b=min(y+.135,top);}
+else{float top=.168+p.z*.06-y;band=abs(top-.068-.012*smoothstep(.12,.0,x)*step(0.,p.z));b=min(y+.128,top);}   // high waist, short legs
+b=min(b,.25-x);
+if(f>.5){float c=p.y-cut.y,fr=smoothstep(-.045,.045,p.z),W=mix(.070,.080,fr),D=mix(.050,.072,fr),t=D+pow(x/W,3.4)*.100-c,ts=.34/W*pow(x/W,2.4),s=mix(.098,.107,fr)+.046*(1.-smoothstep(-.012,.080,c))-x,lo=c+.120,q=min(min(lo,t/sqrt(1.+ts*ts)),s);   // scoop neck, wide band under the chest
+if(q>b){b=q;band=abs(lo-.036);}}return b;}
 vec3 heatC(float t){t=clamp(t,0.,1.)*4.;vec3 c=ramp[0];for(int i=1;i<5;i++)c=mix(c,ramp[i],smoothstep(0.,1.,t-float(i-1)));return c;}
 float lit(){vec3 c=vec3(S.xy/1.25*.5+.5,-S.z/4.+.5-.004);float s=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)s+=texture(sh,c+vec3(x,y,0)*vec3(3.4/1024.));return s/9.;}
 float hash(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -52,7 +56,7 @@ float valley=(1.-smoothstep(.08,.62,k.z))*(1.-iron),fib=.5+(k.a-.5)*(1.-iron)*fi
 vec3 hp=(Q0-headC.xyz)/headC.w;float fh=0.,wd=hair>.5?-1.:wearD(Q0),wa=max(fwidth(wd),.0004),wc=smoothstep(-wa,wa,wd)*(1.-iron)*wear,hem=wc*max(1.-smoothstep(.0035,.0035+2.*wa,wd),.55*(1.-smoothstep(.0008,.0008+1.5*wa,band)));
 if(face>0.&&iron+hair<.5&&hp.y>-.13&&hp.z>.0){float e=.0007;fh=faceH(hp);vec3 gw=(XA*(faceH(hp+vec3(e,0,0))-fh)+YA*(faceH(hp+vec3(0,e,0))-fh))/e;float gl=length(gw);gw*=toon>.5?1./(1.+.30*gl):mix(.62,.95,smoothstep(.5,1.,face))/(1.+mix(.8,.45,smoothstep(.5,1.,face))*gl);n=normalize(n-gw);}
 if(hair>.5){float ps=atan(hp.x,hp.y+.035),r1=sin(ps*46.+sin(hp.z*38.)*.9+noise(hp*70.)*2.2),r2=sin(ps*117.+noise(hp*55.)*4.);n=normalize(n0-(XA*cos(ps)-YA*sin(ps))*(r1*.16+r2*.08)*min(1.,length(hp.xy)*14.));fib=.5+.22*r1+.12*r2;valley=0.;}
-n=normalize(mix(n,n0,wc*.55));valley*=1.-.75*wc;fib=mix(fib,.5,wc);
+n=normalize(mix(n,n0,wc*.88));valley*=1.-.9*wc;fib=mix(fib,.5,wc);
 if(!gl_FrontFacing){n=-n;n0=-n0;}
 float v=clamp(dot(n,V),0.,1.),v0=clamp(dot(n0,V),0.,1.),s=mir>.5?1.:lit(),d=dot(n,L);
 float ao=1.;for(int i=0;i<5;i++){vec3 r=blob[i].xyz-P;float l=length(r),q=blob[i].w;ao*=1.-.5*clamp(dot(n,r/l)*.6+.4,0.,1.)*q*q/(l*l+q*q);}
@@ -63,9 +67,9 @@ float key=pow(clamp(d*.6+.4,0.,1.),1.6)*mix(.4,1.,s);vec3 hv=normalize(L+V);
 float sp=ggx(max(dot(n,hv),0.),rough)*s*.055,fr=pow(1.-v,3.2),fr0=pow(1.-v0,2.3);
 vec3 bl=normalize(-V*.35+R*.9+U*.35),br=normalize(-V*.35-R*.9+U*.15);
 float rim=fr0*(.30+1.25*pow(clamp(dot(n,br)*.5+.5,0.,1.),2.)+.80*pow(clamp(dot(n,bl)*.5+.5,0.,1.),2.));
-rim*=mix(1.,smoothstep(.08,.17,length(P-blob[0].xyz)),1.-smoothstep(.0,.3,abs(n.x)-.5));vec3 r=reflect(-V,n);float box=smoothstep(.35,.9,dot(r,normalize(U*.8+V*.5-R*.35)))*.5+smoothstep(.55,.95,dot(r,normalize(R*.95+V*.2+U*.2)))*.32;
+rim*=mix(1.,smoothstep(.08,.17,length(P-blob[0].xyz)),1.-smoothstep(.0,.3,abs(n.x)-.5));float cf=1.-wc*(1.-smoothstep(.030,.075,abs(Q0.x)))*(1.-smoothstep(.02,.08,Q0.y-cut.x));rim*=cf;vec3 r=reflect(-V,n);float box=smoothstep(.35,.9,dot(r,normalize(U*.8+V*.5-R*.35)))*.5+smoothstep(.55,.95,dot(r,normalize(R*.95+V*.2+U*.2)))*.32;
 vec3 base=iron>.5?vec3(.020,.026,.040):body0*(1.+.35*(fib-.5)*(1.-valley));
-base=mix(base,base*.30,wc);base*=1.-.62*hair;float eyeM=0.;vec3 eyeC=vec3(0.);
+base=mix(base,vec3(.0085,.009,.011)/bodyK,wc);base*=1.-.62*hair;float eyeM=0.;vec3 eyeC=vec3(0.);
 if(toon>.5&&face>0.&&iron+hair<.5&&hp.z>.0&&hp.y>-.13){float w=max(fwidth(hp.x)+fwidth(hp.y),.0002),on=smoothstep(.015,.045,hp.z)*smoothstep(0.,.4,face);vec2 q=hp.xy;vec4 e=eyeQ(q);
 float dk=0.;vec2 l=lipD(q);dk=max(dk,.42*smoothstep(-.0004-w,.0006+w,l.x));dk=max(dk,.85*bell(l.y,.0008+w*.6)*smoothstep(.0225,.0190,abs(q.x)));
 if(beard>.5&&sexF<.5){float g=(noise(hp*480.)-.5)*.0022,ax=abs(q.x),top=-.0478-.10*ax+.95*max(ax-.027,0.)+g;dk=max(dk,.72*smoothstep(-.0010,.0035,top-q.y)*smoothstep(.0002,.0030,-l.x+g*.5)*(.86+.28*noise(hp*vec3(900.,260.,260.))));}
@@ -76,7 +80,7 @@ dk=max(dk,.30*smoothstep(.0012+w,.0002,abs(e.y-e.w-.0046))*smoothstep(.0150,.011
 base*=1.-dk*on;vec2 c0=vec2((q.x<0.?-1.:1.)*.0293+live.z,-.0022+live.w),z=q-c0;float ir=length(z);
 eyeC=vec3(.40,.52,.74)*(1.-.55*smoothstep(.0050,.0,e.w-e.y))*(1.-.35*smoothstep(.008,.0158,abs(e.x)));vec3 irc=mix(vec3(.012,.05,.20),vec3(.05,.24,.62),smoothstep(.004,-.006,z.y))*(.75+.5*noise(vec3(atan(z.y,z.x)*5.,ir*300.,1.)));
 irc=mix(irc,vec3(.004,.010,.035),smoothstep(.0060,.0076,ir));irc=mix(irc,vec3(.002,.004,.012),smoothstep(.0040+w*.5,.0036-w*.5,ir));eyeC=mix(eyeC,irc,smoothstep(.0077+w*.5,.0077-w*.5,ir));eyeC*=.30+1.25*key;eyeC=mix(eyeC,vec3(1.1,1.25,1.5),smoothstep(.0019+w*.5,.0019-w*.5,length(z-vec2(-.0027,.0030))));}
-vec3 c=base*bodyK*(.10+2.5*key)*ao+rimC*(rim*rimK*.95*mix(1.,.07,iron)*mix(.45,1.,ao)+gloss*(box*(.05+.4*fr)*ao+sp*(.8+.6*fib)*(1.-.6*min(1.,abs(fh)*300.))));
+vec3 c=base*bodyK*(.10+2.5*key)*ao+rimC*(rim*rimK*.95*mix(1.,.07,iron)*mix(.45,1.,ao)+gloss*(1.-.80*wc)*cf*(box*(.05+.4*fr)*ao+sp*(.8+.6*fib)*(1.-.6*min(1.,abs(fh)*300.))));
 c=mix(c,eyeC,eyeM);
 // light from inside: h.x strength, h.y how far into the muscle, h.z wide soft spread under the skin
 vec2 mk=texture(mask,tx).xy;float st=clamp(mk.x/max(mk.y,.03),0.,1.),a=mix(smoothstep(.10,.92,mk.y*.55+h.y*.45),smoothstep(.16,.80,h.y),soft)*(1.-iron),vl=valley*detail*mix(1.,.35,soft),fb=(fib-.5)*mix(1.,.6,soft);st=mix(st,clamp(h.x/max(h.y,.05),0.,1.),soft);
@@ -84,7 +88,7 @@ float core=mix(smoothstep(.25,1.,h.y),smoothstep(.30,.92,h.y),soft),e=st*mix(.50
 float inner=(.30+.85*pow(v,1.3))*(1.+1.2*fb)*(1.-.66*vl)*mix(.30,1.2,pow(clamp(d*.5+.5,0.,1.),1.4))*mix(.45,1.,core)*mix(.6,1.,ao);
 vec3 em=heatC(e)*(.30+.80*st+.62*st*st*st)*inner*a*gain;
 em+=heatC(min(1.,h.z*1.1))*h.z*mix(.13,.34,soft)*(1.-a)*(1.-iron)*gain;      // light spreading under the skin next to the muscle
-em*=1.+.55*light;vec3 hq=heatC(.5);hq/=max(hq.r,max(hq.g,hq.b));c=mix(c,c*mix(vec3(.55,.6,.7),hq*.55,tint),a*mix(.6,1.,tint))+em*(1.-.62*wc)+rimC*hem*(.05+.16*key+.25*fr);
+em*=1.+.55*light;vec3 hq=heatC(.5);hq/=max(hq.r,max(hq.g,hq.b));c=mix(c,c*mix(vec3(.55,.6,.7),hq*.55,tint),a*mix(.6,1.,tint))+em*mix(vec3(1.),.72*mix(vec3(1.),hq,.65),wc)+rimC*hem*(.02+.07*key+.10*fr);
 float al=iron+hair>.5?1.:mix(mix(.74,.95,light)+mix(.26,.05,light)*max(max(a,fr0),clamp(key,0.,1.)*.4),.0,far);
 if(far>.5){c=rimC*(.22*fr0*rimK)+vec3(.02,.10,.42)*st*a*.10*gain;al=.10*fr0;O=hp.y>-.14?vec4(0.):vec4(c,al);}
 else O=vec4(c*al,mix(al,1.,solid));
@@ -148,7 +152,7 @@ async function create(canvas, sex, pose, opt = {}) {
     if (key !== shown) { shown = key; gl.activeTexture(gl.TEXTURE1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, M.iw / 2, M.iw / 2, 0, gl.RG, gl.UNSIGNED_BYTE, Fig2.maskOf(M.idt, M.iw, heat)); gl.bindBuffer(gl.ARRAY_BUFFER, hb); gl.bufferData(gl.ARRAY_BUFFER, spread(M, heat, o.soft || 0), gl.DYNAMIC_DRAW); }
     gl.useProgram(A.p); gl.bindVertexArray(vao); const f1 = (n, v) => gl.uniform1f(A.u(n), v), i1 = (n, v) => gl.uniform1i(A.u(n), v), j = n => K.pos[I[n]], mid = (p, q, u = .5) => p.map((v, i) => v + (q[i] - v) * u);
     gl.uniform4fv(A.u('B'), mats); for (const [n, v] of Object.entries({R, U, V, LR, LU, L, body0: lin(look.body), rimC: lin(look.rim)})) gl.uniform3fv(A.u(n), v); gl.uniform4fv(A.u('cam'), [cam.ox - crop[0] - crop[2] / 2, crop[1] + crop[3] / 2 - cam.oy, cam.scale, cam.near]); gl.uniform4fv(A.u('view'), [2 / crop[2], 2 / crop[3], 0, 0]);
-    gl.uniform3fv(A.u('ramp'), (o.ramp || RAMP).flatMap(c => typeof c === 'string' ? lin(c) : c)); f1('detail', (o.relief ?? 1) * (sex === 'm' ? 1.1 : .8)); f1('light', light); f1('gain', o.gain ?? 1); f1('soft', o.soft ?? 0); f1('rimK', o.rim ?? 1); f1('bodyK', o.body ?? 1); f1('gloss', o.gloss ?? 1); f1('fibK', o.fibres ?? 1); f1('refl', o.reflection ?? 1); f1('face', o.face ?? .5); f1('toon', o.toon ? 1 : 0); f1('beard', o.beard === false ? 0 : 1); gl.uniform4fv(A.u('live'), o.live || [0, 0, 0, 0]); f1('wear', o.wear ?? 1); f1('sexF', sex === 'f' ? 1 : 0); { const q = H[I.head]; gl.uniform4f(A.u('headC'), 0, q[1] + .040, q[2] + .020, sex === 'm' ? 1.08 : 1.075); gl.uniform4f(A.u('cut'), H[I['upperleg01.L']][1], H[I.spine01][1], 0, 0); } f1('mir', 0); f1('tint', o.tint || 0); f1('solid', K.bar || o.cut ? 1 : 0); i1('skin', 0); i1('mask', 1);
+    gl.uniform3fv(A.u('ramp'), (o.ramp || RAMP).flatMap(c => typeof c === 'string' ? lin(c) : c)); f1('detail', (o.relief ?? 1) * (sex === 'm' ? 1.1 : .5)); f1('light', light); f1('gain', o.gain ?? 1); f1('soft', o.soft ?? 0); f1('rimK', o.rim ?? 1); f1('bodyK', o.body ?? 1); f1('gloss', o.gloss ?? 1); f1('fibK', o.fibres ?? 1); f1('refl', o.reflection ?? 1); f1('face', o.face ?? .5); f1('toon', o.toon ? 1 : 0); f1('beard', o.beard === false ? 0 : 1); gl.uniform4fv(A.u('live'), o.live || [0, 0, 0, 0]); f1('wear', o.wear ?? 1); f1('sexF', sex === 'f' ? 1 : 0); { const q = H[I.head]; gl.uniform4f(A.u('headC'), 0, q[1] + .040, q[2] + .020, sex === 'm' ? 1.08 : 1.075); gl.uniform4f(A.u('cut'), H[I['upperleg01.L']][1], H[I.spine01][1], 0, 0); } f1('mir', 0); f1('tint', o.tint || 0); f1('solid', K.bar || o.cut ? 1 : 0); i1('skin', 0); i1('mask', 1);
     gl.uniform4fv(A.u('blob'), [...mid(j('upperleg01.L'), j('upperleg01.R')), .13, ...mid(j('upperleg01.L'), j('lowerleg01.L'), .6), .07, ...mid(j('upperleg01.R'), j('lowerleg01.R'), .6), .07, ...j('spine02'), .12, 0, 9, 0, .01]);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); i1('sh', 3); i1('pass', 1); gl.bindFramebuffer(gl.FRAMEBUFFER, sf); gl.viewport(0, 0, 1024, 1024); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 4); body(); metal(); gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.bindFramebuffer(gl.FRAMEBUFFER, ms.f); gl.viewport(0, 0, W, HH); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); i1('sh', 2); gl.enable(gl.CULL_FACE);
