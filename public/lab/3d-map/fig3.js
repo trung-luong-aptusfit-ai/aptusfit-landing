@@ -15,7 +15,7 @@ ball=.5*(ball+wing+sqrt(dw*dw+.000012))-.0017;nose=.5*(nose+ball+sqrt((nose-ball
 return on*(-.0052*sock+.0066*dome-.0016*open+.0030*brow+.0011*smoothstep(-.0006,.0012,browD(p.xy))+nose+lips+.0020*bell(p.x,.024)*bell(y+.060,.018)-.0018*bell(p.x,.015)*bell(y+.0755,.0050)+.0040*bell(p.x,.017)*bell(y+.0930,.011)+.0026*bell(x-.045,.017)*bell(y+.028,.016)-.0010*bell(p.x,.0035)*bell(y+.0480,.0050));}
 float faceH(vec3 p){if(face<=0.)return 0.;if(toon>.5)return toonH(p)*face;float x=abs(p.x),y=p.y,on=smoothstep(.015,.045,p.z)*smoothstep(-.112,-.100,y);if(on<=0.)return 0.;
 float eye=bell(x-.029,.0190)*bell(y+.003-.10*(x-.03),.0150),brow=bell(y-.0180+.16*max(x-.022,0.),.0105)*smoothstep(.056,.034,x);
-float t=clamp((.010-y)/.044,0.,1.),nose=bell(p.x,.0066+.0052*t*t)*(.0035+.0135*pow(t,1.35))*smoothstep(mix(-.0600,-.0480,smoothstep(.2,.5,face)),mix(-.0140,-.0300,smoothstep(.2,.5,face)),y)*smoothstep(.026,.004,y);
+float yn=y-smoothstep(.40,.55,face)*34.*x*x;float t=clamp((.010-y)/.044,0.,1.),nose=bell(p.x,.0066+.0052*t*t)*(.0035+.0135*pow(t,1.35))*smoothstep(mix(-.0600,-.0480,smoothstep(.2,.5,face)),mix(-.0140,-.0300,smoothstep(.2,.5,face)),yn)*smoothstep(.026,.004,y);
 float wing=bell(x-.0095,.0055)*bell(y+.0325,.0055),lip=bell(p.x,.0175)*bell(y+.0610,.0095),part=0.;
 float a=face<.5?pow(face*2.,.7):1.+(face-.5)*.7,eyes=smoothstep(.12,.5,face),lips=smoothstep(.5,.8,face),fine=smoothstep(.72,1.,face);
 float lid=bell(x-.0300,.0125)*bell(y+.0040-.05*(x-.03),.0062),slit=bell(x-.0300,.0135)*bell(y+.0068+3.5*(x-.03)*(x-.03),.0013),mouth=bell(p.x,.0170)*(bell(y+.0552,.0048)+1.2*bell(y+.0655,.0055)),part_=bell(p.x,.0190)*bell(y+.0603,.0015);
@@ -34,7 +34,7 @@ if(mir>.5){q.y=-q.y;N.y=-N.y;T.y=-T.y;c=q-vec3(0,.87,0);}W=q.y;
 float w=1.-cam.w*dot(c,V);gl_Position=vec4((cam.x*w+cam.z*dot(c,R))*view.x,(cam.y*w+cam.z*dot(c,U))*view.y,-dot(c,V)*.5*w,w);}`;
 const FRAG = `#version 300 es
 precision highp float;precision highp sampler2DShadow;
-in vec3 N,T,P,S,h,Q0,XA,YA;in vec2 tx;in float M,W;out vec4 O;uniform sampler2D skin,mask;uniform sampler2DShadow sh;uniform highp int pass;uniform vec3 V,L,R,U,ramp[5],body0,rimC;uniform float detail,mir,light,gain,soft,rimK,bodyK,gloss,fibK,refl,face,toon,beard,wear,sexF,solid;uniform vec4 headC,cut,live;uniform vec4 blob[5];
+in vec3 N,T,P,S,h,Q0,XA,YA;in vec2 tx;in float M,W;out vec4 O;uniform sampler2D skin,mask;uniform sampler2DShadow sh;uniform highp int pass;uniform vec3 V,L,R,U,ramp[5],body0,rimC;uniform float detail,mir,light,gain,soft,rimK,bodyK,gloss,fibK,refl,face,toon,beard,wear,sexF,solid,tint;uniform vec4 headC,cut,live;uniform vec4 blob[5];
 float bell(float x,float s){x/=s;return exp(-x*x);}
 ${FACE}
 // underwear, painted on: distance inside the cloth in metres
@@ -84,7 +84,7 @@ float core=mix(smoothstep(.25,1.,h.y),smoothstep(.30,.92,h.y),soft),e=st*mix(.50
 float inner=(.30+.85*pow(v,1.3))*(1.+1.2*fb)*(1.-.66*vl)*mix(.30,1.2,pow(clamp(d*.5+.5,0.,1.),1.4))*mix(.45,1.,core)*mix(.6,1.,ao);
 vec3 em=heatC(e)*(.30+.80*st+.62*st*st*st)*inner*a*gain;
 em+=heatC(min(1.,h.z*1.1))*h.z*mix(.13,.34,soft)*(1.-a)*(1.-iron)*gain;      // light spreading under the skin next to the muscle
-em*=1.+.55*light;c=mix(c,c*vec3(.55,.6,.7),a*.6)+em*(1.-.62*wc)+rimC*hem*(.05+.16*key+.25*fr);
+em*=1.+.55*light;vec3 hq=heatC(.5);hq/=max(hq.r,max(hq.g,hq.b));c=mix(c,c*mix(vec3(.55,.6,.7),hq*.55,tint),a*mix(.6,1.,tint))+em*(1.-.62*wc)+rimC*hem*(.05+.16*key+.25*fr);
 float al=iron+hair>.5?1.:mix(mix(.74,.95,light)+mix(.26,.05,light)*max(max(a,fr0),clamp(key,0.,1.)*.4),.0,far);
 if(far>.5){c=rimC*(.22*fr0*rimK)+vec3(.02,.10,.42)*st*a*.10*gain;al=.10*fr0;O=hp.y>-.14?vec4(0.):vec4(c,al);}
 else O=vec4(c*al,mix(al,1.,solid));
@@ -100,12 +100,14 @@ const UP = `#version 300 es
 precision highp float;in vec2 q;out vec4 O;uniform sampler2D im;uniform vec2 px;uniform float k;
 void main(){vec3 c=texture(im,q).rgb*4.;for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,(i&1)==0?-1.:1.);c+=texture(im,q+o*px).rgb;c+=2.*texture(im,q+(i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0,-1))*px).rgb;}O=vec4(c/16.*k,1);}`;
 const END = `#version 300 es
-precision highp float;in vec2 q;out vec4 O;uniform sampler2D im,bl;uniform vec3 bg,fogC;uniform float bloom,light,asp,time;uniform vec2 mid;
+precision highp float;in vec2 q;out vec4 O;uniform sampler2D im,bl;uniform vec3 bg,fogC;uniform float bloom,light,asp,time,cut;uniform vec2 mid;
 vec3 aces(vec3 x){return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);}
 float hs(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float ns(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
 void main(){vec4 s=texture(im,q);vec3 b=texture(bl,q).rgb*bloom;vec2 e=(q-mid)*vec2(asp,1.);
 float edge=smoothstep(0.,.14,q.x)*smoothstep(1.,.86,q.x),f=exp(-e.y*e.y*4.)*(.62+edge*exp(-e.x*e.x*7.)*.22*(ns(e*3.+time*.05)*.6+ns(e*7.5-time*.07)*.4));b*=edge;
+if(cut>.5){ // cut-out for pictures: figure and its glow on nothing
+vec3 c=pow(aces((s.rgb/max(s.a,1e-3)+b)*.92),vec3(1./2.2)),g=pow(aces(b*.92),vec3(1./2.2));float ga=max(g.r,max(g.g,g.b))*(1.-light);ga*=smoothstep(.02,.12,ga);g/=max(max(g.r,max(g.g,g.b)),1e-3);O=vec4(c*s.a+g*ga*(1.-s.a),s.a+ga*(1.-s.a));return;}
 vec3 o;if(light<.5){o=aces((s.rgb+(bg+fogC*f)*(1.-s.a)+b)*.92);o=pow(o,vec3(1./2.2));}
 else{vec3 c=pow(aces(s.rgb/max(s.a,1e-3)+b*.5),vec3(1./2.2));float g=1.-exp(-dot(b,vec3(.33))*1.5);vec3 back=mix(pow(bg,vec3(1./2.2)),vec3(.36,.66,1.),clamp(g*.75,0.,.6)*edge);back=mix(back,vec3(.80,.88,.98),f*.38);o=mix(back,c,s.a);}
 O=vec4(o+(hs(gl_FragCoord.xy)-.5)/255.*1.6,1);}`;
@@ -118,7 +120,7 @@ const done = new WeakMap(); function spread(M, heat, soft) { const m = done.get(
 function spread_(M, heat, soft) {
   let A = cache.get(M); if (!A) { const {cp, n, c, ix, t} = M, sets = Array.from({length: n}, () => new Set()); for (let i = 0; i < t; i += 3) { const [a, b, d] = [cp[ix[i]], cp[ix[i + 1]], cp[ix[i + 2]]]; sets[a].add(b).add(d); sets[b].add(a).add(d); sets[d].add(a).add(b); }
     const at = new Uint32Array(n + 1), nb = []; sets.forEach((s, i) => { nb.push(...s); at[i + 1] = nb.length; }); const id = new Uint8Array(n), w = M.iw; for (let i = 0; i < c; i++) { const x = Math.min(w - 1, M.uq[i] / 65535 * w | 0), y = Math.min(w - 1, (65535 - M.uq[c + i]) / 65535 * w | 0); id[cp[i]] = M.idt[(M.flip ? w - 1 - y : y) * w + x]; } cache.set(M, A = {at, nb: Uint32Array.from(nb), id}); }
-  const {cp, n, c} = M, val = LEAN.groups.map(g => heat[g] || 0), run = (f, k) => { let a = Float32Array.from(A.id, g => f(g) || 0), b = new Float32Array(n); for (let j = 0; j < k; j++) { for (let i = 0; i < n; i++) { let s = 0; const e = A.at[i + 1], o = A.at[i]; for (let q = o; q < e; q++) s += a[A.nb[q]]; b[i] = e > o ? .4 * a[i] + .6 * s / (e - o) : a[i]; } [a, b] = [b, a]; } return a; };
+  const {cp, n, c} = M, val = LEAN.groups.map(g => heat[g] || 0), run = (f, k) => { let a = Float32Array.from(A.id, g => f(g) || 0), b = new Float32Array(n); for (let j = 0; j < k * (M.fine || 1); j++) { for (let i = 0; i < n; i++) { let s = 0; const e = A.at[i + 1], o = A.at[i]; for (let q = o; q < e; q++) s += a[A.nb[q]]; b[i] = e > o ? .4 * a[i] + .6 * s / (e - o) : a[i]; } [a, b] = [b, a]; } return a; };
   const s = run(g => val[g], Math.round(6 + 20 * soft)), y = run(g => val[g] > 0 ? 1 : 0, Math.round(13 + 13 * soft)), z = run(g => val[g] ** 1.5, 60), o = new Float32Array(3 * (M.buf.byteLength / 52)); for (let i = 0; i < c; i++) { const p = cp[i]; o[3 * i] = s[p]; o[3 * i + 1] = y[p]; o[3 * i + 2] = z[p]; } return o; }
 async function create(canvas, sex, pose, opt = {}) {
   const M = await Fig2.load(sex), gl = canvas.getContext('webgl2', {antialias: false, alpha: false, ...opt}); if (!gl) return null;
@@ -141,12 +143,12 @@ async function create(canvas, sex, pose, opt = {}) {
   return {gl, hi: !!hi, draw(K, cam, crop, o = {}) {
     room(); K.R.forEach((R, b) => { const t = sub(K.pos[b], app(R, H[b])); for (let r = 0; r < 3; r++) mats.set([...R[r], t[r]], (b * 3 + r) * 4); });
     for (let r = 0; r < 3; r++) { mats.set([+(r === 0), +(r === 1), +(r === 2), (K.bar || [0, 0, 0])[r]], (204 + r) * 4); mats[(207 + r) * 4 + r] = 1; }
-    const [nv, nh] = M.part, el = (a, n) => gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, a * 2), metal = () => K.bar && el(M.t, K.bench ? M.iron : M.bar), hairAt = M.part[0] + M.part[1] + M.part[2], body = () => { el(0, nv + nh); if (o.hair !== false) el(hairAt, M.part[3]); };
+    const [nv, nh] = M.part, el = (a, n) => gl.drawElements(gl.TRIANGLES, n, M.ix.BYTES_PER_ELEMENT > 2 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, a * M.ix.BYTES_PER_ELEMENT), metal = () => K.bar && el(M.t, K.bench ? M.iron : M.bar), hairAt = M.part[0] + M.part[1] + M.part[2], body = () => { el(0, nv + nh); if (o.hair !== false) el(hairAt, M.part[3]); };
     const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw), a = Math.cos(cam.pitch), b = Math.sin(cam.pitch), R = [c, 0, -s], V = [s * a, b, c * a], U = [-s * b, a, -c * b], L = unit([0, 1, 2].map(i => V[i] * .50 + U[i] * .80 - R[i] * .50)), LR = unit(cross([0, 1, 0], L)), LU = cross(L, LR), heat = o.heat || {}, key = JSON.stringify(heat) + (o.soft || 0), look = {...LOOK, ...o.look}, light = o.light ? 1 : 0;
     if (key !== shown) { shown = key; gl.activeTexture(gl.TEXTURE1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, M.iw / 2, M.iw / 2, 0, gl.RG, gl.UNSIGNED_BYTE, Fig2.maskOf(M.idt, M.iw, heat)); gl.bindBuffer(gl.ARRAY_BUFFER, hb); gl.bufferData(gl.ARRAY_BUFFER, spread(M, heat, o.soft || 0), gl.DYNAMIC_DRAW); }
     gl.useProgram(A.p); gl.bindVertexArray(vao); const f1 = (n, v) => gl.uniform1f(A.u(n), v), i1 = (n, v) => gl.uniform1i(A.u(n), v), j = n => K.pos[I[n]], mid = (p, q, u = .5) => p.map((v, i) => v + (q[i] - v) * u);
     gl.uniform4fv(A.u('B'), mats); for (const [n, v] of Object.entries({R, U, V, LR, LU, L, body0: lin(look.body), rimC: lin(look.rim)})) gl.uniform3fv(A.u(n), v); gl.uniform4fv(A.u('cam'), [cam.ox - crop[0] - crop[2] / 2, crop[1] + crop[3] / 2 - cam.oy, cam.scale, cam.near]); gl.uniform4fv(A.u('view'), [2 / crop[2], 2 / crop[3], 0, 0]);
-    gl.uniform3fv(A.u('ramp'), (o.ramp || RAMP).flatMap(c => typeof c === 'string' ? lin(c) : c)); f1('detail', (o.relief ?? 1) * (sex === 'm' ? 1.1 : .8)); f1('light', light); f1('gain', o.gain ?? 1); f1('soft', o.soft ?? 0); f1('rimK', o.rim ?? 1); f1('bodyK', o.body ?? 1); f1('gloss', o.gloss ?? 1); f1('fibK', o.fibres ?? 1); f1('refl', o.reflection ?? 1); f1('face', o.face ?? .5); f1('toon', o.toon ? 1 : 0); f1('beard', o.beard === false ? 0 : 1); gl.uniform4fv(A.u('live'), o.live || [0, 0, 0, 0]); f1('wear', o.wear ?? 1); f1('sexF', sex === 'f' ? 1 : 0); { const q = H[I.head]; gl.uniform4f(A.u('headC'), 0, q[1] + .040, q[2] + .020, sex === 'm' ? 1.08 : 1.075); gl.uniform4f(A.u('cut'), H[I['upperleg01.L']][1], H[I.spine01][1], 0, 0); } f1('mir', 0); f1('solid', K.bar ? 1 : 0); i1('skin', 0); i1('mask', 1);
+    gl.uniform3fv(A.u('ramp'), (o.ramp || RAMP).flatMap(c => typeof c === 'string' ? lin(c) : c)); f1('detail', (o.relief ?? 1) * (sex === 'm' ? 1.1 : .8)); f1('light', light); f1('gain', o.gain ?? 1); f1('soft', o.soft ?? 0); f1('rimK', o.rim ?? 1); f1('bodyK', o.body ?? 1); f1('gloss', o.gloss ?? 1); f1('fibK', o.fibres ?? 1); f1('refl', o.reflection ?? 1); f1('face', o.face ?? .5); f1('toon', o.toon ? 1 : 0); f1('beard', o.beard === false ? 0 : 1); gl.uniform4fv(A.u('live'), o.live || [0, 0, 0, 0]); f1('wear', o.wear ?? 1); f1('sexF', sex === 'f' ? 1 : 0); { const q = H[I.head]; gl.uniform4f(A.u('headC'), 0, q[1] + .040, q[2] + .020, sex === 'm' ? 1.08 : 1.075); gl.uniform4f(A.u('cut'), H[I['upperleg01.L']][1], H[I.spine01][1], 0, 0); } f1('mir', 0); f1('tint', o.tint || 0); f1('solid', K.bar || o.cut ? 1 : 0); i1('skin', 0); i1('mask', 1);
     gl.uniform4fv(A.u('blob'), [...mid(j('upperleg01.L'), j('upperleg01.R')), .13, ...mid(j('upperleg01.L'), j('lowerleg01.L'), .6), .07, ...mid(j('upperleg01.R'), j('lowerleg01.R'), .6), .07, ...j('spine02'), .12, 0, 9, 0, .01]);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); i1('sh', 3); i1('pass', 1); gl.bindFramebuffer(gl.FRAMEBUFFER, sf); gl.viewport(0, 0, 1024, 1024); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 4); body(); metal(); gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.bindFramebuffer(gl.FRAMEBUFFER, ms.f); gl.viewport(0, 0, W, HH); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); i1('sh', 2); gl.enable(gl.CULL_FACE);
@@ -156,7 +158,7 @@ async function create(canvas, sex, pose, opt = {}) {
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, main.f); gl.blitFramebuffer(0, 0, W, HH, 0, 0, W, HH, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindVertexArray(none);
     const tri = (P, from, to, u) => { gl.useProgram(P.p); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, from.t); gl.uniform1i(P.u('im'), 4); gl.uniform2f(P.u('px'), 1 / from.w, 1 / from.h); for (const k in u) gl.uniform1f(P.u(k), u[k]); gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null); gl.viewport(0, 0, to ? to.w : W, to ? to.h : HH); gl.drawArrays(gl.TRIANGLES, 0, 3); };
     lv.forEach((l, i) => tri(Dn, i ? lv[i - 1] : main, l, {first: i ? 0 : 1})); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = lv.length - 1; i > 0; i--) tri(Up, lv[i], lv[i - 1], {k: .82}); gl.disable(gl.BLEND);
-    gl.useProgram(En.p); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, lv[0].t); gl.uniform1i(En.u('bl'), 5); gl.uniform3fv(En.u('bg'), lin(look.bg[light])); gl.uniform3fv(En.u('fogC'), lin(look.fog).map(v => v * (o.haze ?? 1))); gl.uniform2f(En.u('mid'), .5, .56); tri(En, main, null, {bloom: o.bloom ?? .11, light, asp: W / HH, time: o.time || 0});
+    gl.useProgram(En.p); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, lv[0].t); gl.uniform1i(En.u('bl'), 5); gl.uniform3fv(En.u('bg'), lin(look.bg[light])); gl.uniform3fv(En.u('fogC'), lin(look.fog).map(v => v * (o.haze ?? 1))); gl.uniform2f(En.u('mid'), .5, .56); tri(En, main, null, {cut: o.cut ? 1 : 0, bloom: o.bloom ?? .11, light, asp: W / HH, time: o.time || 0});
   }};
 }
 globalThis.Fig3 = {create, RAMP, LOOK, lin};
